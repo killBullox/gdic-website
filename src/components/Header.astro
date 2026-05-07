@@ -6,16 +6,20 @@ const t = ui[lang];
 const home = lang === 'en' ? '/en/' : '/';
 const altLang = lang === 'en' ? '/' : '/en/';
 const altLabel = lang === 'en' ? 'IT' : 'EN';
+const tagline = 'International Consulting';
 ---
-<header class="sticky top-0 z-50 backdrop-blur-md bg-[rgba(14,28,56,0.85)] border-b border-white/10">
+<header class="sticky top-0 z-50 backdrop-blur-md bg-[rgba(7,15,35,0.75)] border-b border-white/10">
   <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-    <a href={home} class="flex items-center gap-2 font-bold tracking-wide text-white">
-      <span class="w-9 h-9 rounded-xl flex items-center justify-center text-navy-900 font-black"
-        style="background: linear-gradient(135deg, var(--color-amber-soft), var(--color-amber-accent));">
-        GD
+    <a href={home} class="flex flex-col leading-none">
+      <span class="flex items-baseline gap-1.5">
+        <span style="font-weight:900; font-size:22px; color:#ecf1ff; letter-spacing:-0.02em;">GD</span>
+        <span style="font-weight:300; font-size:22px; color:#f7c769; letter-spacing:0.04em;">IC</span>
       </span>
-      <span>GD IC</span>
+      <span style="font-weight:300; font-size:9px; color:#b9c6ea; letter-spacing:0.18em; text-transform:uppercase; margin-top:2px; white-space:nowrap;">
+        {tagline}
+      </span>
     </a>
+
     <nav class="hidden md:flex items-center gap-1 text-sm text-white/80">
       <a href={`${home}#services`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.services']}</a>
       <a href={`${home}#approach`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.approach']}</a>
@@ -23,11 +27,53 @@ const altLabel = lang === 'en' ? 'IT' : 'EN';
       <a href={`${home}#news`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.news']}</a>
       <a href={`${home}#contact`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.contact']}</a>
     </nav>
+
     <div class="flex items-center gap-2">
       <a href={altLang} class="text-xs text-white/70 hover:text-white px-2 py-1 rounded border border-white/15">{altLabel}</a>
-      <a href="https://calendly.com/gianluca-davino" target="_blank" rel="noreferrer" class="btn-primary text-sm">
+      <a href="https://calendly.com/gianluca-davino" target="_blank" rel="noreferrer" class="hidden sm:inline-flex btn-primary text-sm">
         {t['nav.cta']}
       </a>
+      <button id="navToggle" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 text-white/85 hover:bg-white/5" aria-label="Menu" aria-expanded="false">
+        <svg id="navIconOpen" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg id="navIconClose" class="hidden" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
   </div>
+
+  <!-- Mobile menu -->
+  <div id="mobileMenu" class="hidden md:hidden border-t border-white/10 bg-[rgba(7,15,35,0.95)] backdrop-blur-md">
+    <nav class="max-w-7xl mx-auto px-4 py-4 flex flex-col gap-1 text-base text-white/85">
+      <a href={`${home}#services`} class="px-3 py-3 rounded-lg hover:bg-white/5">{t['nav.services']}</a>
+      <a href={`${home}#approach`} class="px-3 py-3 rounded-lg hover:bg-white/5">{t['nav.approach']}</a>
+      <a href={`${home}#cases`} class="px-3 py-3 rounded-lg hover:bg-white/5">{t['nav.cases']}</a>
+      <a href={`${home}#news`} class="px-3 py-3 rounded-lg hover:bg-white/5">{t['nav.news']}</a>
+      <a href={`${home}#contact`} class="px-3 py-3 rounded-lg hover:bg-white/5">{t['nav.contact']}</a>
+      <a href="https://calendly.com/gianluca-davino" target="_blank" rel="noreferrer" class="btn-primary justify-center mt-2">{t['nav.cta']}</a>
+    </nav>
+  </div>
 </header>
+
+<script>
+  const btn = document.getElementById('navToggle');
+  const menu = document.getElementById('mobileMenu');
+  const iconOpen = document.getElementById('navIconOpen');
+  const iconClose = document.getElementById('navIconClose');
+  if (btn && menu && iconOpen && iconClose) {
+    btn.addEventListener('click', () => {
+      const isOpen = !menu.classList.contains('hidden');
+      menu.classList.toggle('hidden');
+      iconOpen.classList.toggle('hidden', !isOpen ? false : true);
+      iconClose.classList.toggle('hidden', !isOpen ? true : false);
+      btn.setAttribute('aria-expanded', String(!isOpen));
+    });
+    // chiudi al click su un link
+    menu.querySelectorAll('a').forEach((a) => {
+      a.addEventListener('click', () => {
+        menu.classList.add('hidden');
+        iconOpen.classList.remove('hidden');
+        iconClose.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+</script>

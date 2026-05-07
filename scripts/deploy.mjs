@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 /**
- * Deploy automatico su Aruba Hosting Easy Linux via FTP per GDIC.
+ * Deploy automatico su Aruba Hosting Basic Linux via FTP per GDIC.
  *
  * Uso:
- *   npm run deploy            # build + upload
- *   npm run deploy:dry        # solo simulazione
- *
- * Credenziali in .env.deploy (NON committato).
+ *   npm run deploy
+ *   npm run deploy:dry
  */
 
 import 'dotenv/config';
 import { config as dotenvConfig } from 'dotenv';
 import { Client } from 'basic-ftp';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { dirname, resolve, posix as posixPath } from 'node:path';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 
 dotenvConfig({ path: '.env.deploy' });
 
@@ -29,8 +27,7 @@ const dryRun = args.includes('--dry-run');
 const required = ['FTP_HOST', 'FTP_USER', 'FTP_PASSWORD'];
 const missing = required.filter((k) => !process.env[k]);
 if (missing.length) {
-  console.error(`\n  X Variabili mancanti in .env.deploy: ${missing.join(', ')}`);
-  console.error(`    Copia .env.deploy.example in .env.deploy e compila i valori.\n`);
+  console.error(`\n  X Variabili mancanti in .env.deploy: ${missing.join(', ')}\n`);
   process.exit(1);
 }
 
@@ -45,53 +42,66 @@ const config = {
   password: process.env.FTP_PASSWORD,
   port: Number(process.env.FTP_PORT ?? 21),
   secure: process.env.FTP_SECURE === 'true',
-  remoteDir: process.env.FTP_REMOTE_DIR ?? '/htdocs',
+  remoteDir: process.env.FTP_REMOTE_DIR ?? '/',
 };
 
-const palette = {
-  cyan: '\x1b[36m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  red: '\x1b[31m',
-  gray: '\x1b[90m',
-  reset: '\x1b[0m',
-  bold: '\x1b[1m',
-};
-const c = (col, str) => `${palette[col]}${str}${palette.reset}`;
+function fmtBytes(b) {
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / 1024 / 1024).toFixed(2)} MB`;
+}
 
-function fmtBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+function listLocal(dir, base = '') {
+  const out = [];
+  for (const item of readdirSync(dir)) {
+    const localPath = `${dir}/${item}`;
+    const remoteRel = base ? `${base}/${item}` : item;
+    const st = statSync(localPath);
+    if (st.isDirectory()) {
+      out.push({ type: 'dir', remoteRel });
+      out.push(...listLocal(localPath, remoteRel));
+    } else {
+      out.push({ type: 'file', localPath, remoteRel, size: st.size });
+    }
+  }
+  return out;
+}
+
+async function tryMkd(client, dir) {
+  try {
+    await client.send('MKD ' + dir);
+  } catch (e) {
+    // Ignora se già esiste (550 / 521 / ecc.)
+  }
 }
 
 async function main() {
-  console.log(`\n${c('bold', 'GD IC - Deploy Aruba')}\n`);
-  console.log(`  ${c('gray', 'Host:    ')}${config.host}:${config.port}${config.secure ? ' (FTPS)' : ''}`);
-  console.log(`  ${c('gray', 'User:    ')}${config.user}`);
-  console.log(`  ${c('gray', 'Remote:  ')}${config.remoteDir}`);
-  console.log(`  ${c('gray', 'Local:   ')}${distDir}`);
-  if (dryRun) console.log(`  ${c('yellow', 'DRY RUN - nessun upload eseguito')}`);
+  console.log(`\n  GD IC - Deploy Aruba\n`);
+  console.log(`  Host:    ${config.host}:${config.port}${config.secure ? ' (FTPS)' : ''}`);
+  console.log(`  User:    ${config.user}`);
+  console.log(`  Remote:  ${config.remoteDir}`);
+  console.log(`  Local:   ${distDir}`);
+  if (dryRun) console.log(`  DRY RUN`);
   console.log('');
 
+  const items = listLocal(distDir);
+  const dirs = items.filter((i) => i.type === 'dir');
+  const files = items.filter((i) => i.type === 'file');
+  const totalBytes = files.reduce((a, f) => a + f.size, 0);
+
+  console.log(`  Files: ${files.length}    Dirs: ${dirs.length}    Total: ${fmtBytes(totalBytes)}\n`);
+
   if (dryRun) {
-    console.log(c('yellow', '  Solo simulazione.\n'));
+    console.log('  Solo simulazione.');
     return;
   }
 
-  const client = new Client(30_000);
+  const client = new Client(60_000);
   client.ftp.verbose = false;
-
-  let totalBytes = 0;
-  let fileCount = 0;
   const start = Date.now();
 
-  client.trackProgress((info) => {
-    if (info.type === 'upload') totalBytes += info.bytesOverall;
-  });
-
   try {
-    console.log(c('cyan', '  -> Connessione FTP...'));
+    console.log('  -> Connessione FTP...');
     await client.access({
       host: config.host,
       user: config.user,
@@ -99,40 +109,38 @@ async function main() {
       port: config.port,
       secure: config.secure,
     });
-    console.log(c('green', '  OK Connesso\n'));
+    console.log('  OK Connesso\n');
 
-    console.log(c('cyan', `  -> Upload mirror in ${config.remoteDir}\n`));
+    // CWD a remoteDir (di solito "/")
+    await client.cd(config.remoteDir);
 
-    const { readdirSync, statSync } = await import('node:fs');
-    function walk(dir) {
-      let count = 0, bytes = 0;
-      for (const item of readdirSync(dir)) {
-        const p = `${dir}/${item}`;
-        const st = statSync(p);
-        if (st.isDirectory()) {
-          const sub = walk(p);
-          count += sub.count;
-          bytes += sub.bytes;
-        } else {
-          count += 1;
-          bytes += st.size;
-        }
+    // Pre-crea tutte le sottocartelle in ordine (parent prima)
+    if (dirs.length) {
+      console.log(`  -> Creazione struttura cartelle (${dirs.length})...`);
+      for (const d of dirs) {
+        await tryMkd(client, d.remoteRel);
       }
-      return { count, bytes };
+      console.log('  OK Cartelle pronte\n');
     }
-    const stats = walk(distDir);
-    fileCount = stats.count;
 
-    await client.ensureDir(config.remoteDir);
-    await client.uploadFromDir(distDir, config.remoteDir);
+    // Upload file uno per uno
+    console.log(`  -> Upload ${files.length} file...`);
+    let uploaded = 0;
+    for (const f of files) {
+      await client.uploadFrom(f.localPath, f.remoteRel);
+      uploaded++;
+      if (uploaded % 5 === 0 || uploaded === files.length) {
+        process.stdout.write(`\r     ${uploaded}/${files.length} `);
+      }
+    }
+    process.stdout.write('\n');
 
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-    console.log(`\n${c('green', `  OK Deploy completato in ${elapsed}s`)}`);
-    console.log(`  ${c('gray', 'File:    ')}${fileCount}`);
-    console.log(`  ${c('gray', 'Size:    ')}${fmtBytes(stats.bytes)}`);
-    console.log(`\n  ${c('bold', 'Live su:')} https://gdiconsulting.it/\n`);
+    console.log(`\n  OK Deploy completato in ${elapsed}s`);
+    console.log(`  File: ${files.length}    Size: ${fmtBytes(totalBytes)}`);
+    console.log(`\n  Live su: https://gdiconsulting.it/\n`);
   } catch (err) {
-    console.error(`\n${c('red', '  X Errore deploy:')}`);
+    console.error(`\n  X Errore deploy:`);
     console.error(`    ${err.message}\n`);
     process.exitCode = 1;
   } finally {
