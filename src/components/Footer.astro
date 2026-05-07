@@ -1,0 +1,16 @@
+---
+import { ui, defaultLang, type Lang } from '../i18n/ui';
+export interface Props { lang?: Lang }
+const { lang = defaultLang } = Astro.props;
+const t = ui[lang];
+const year = new Date().getFullYear();
+---
+<footer class="bg-navy-950 text-white/70 py-10 mt-20 border-t border-white/10">
+  <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4 text-sm">
+    <div>© {year} GD IC — {t['footer.tagline']}</div>
+    <div class="flex items-center gap-4">
+      <a href="mailto:gianluca.davino@gdiconsulting.it" class="hover:text-white">gianluca.davino@gdiconsulting.it</a>
+      <a href="https://www.linkedin.com/in/gianluca-d-avino-2019688" target="_blank" rel="noreferrer" class="hover:text-white">LinkedIn</a>
+    </div>
+  </div>
+</footer>

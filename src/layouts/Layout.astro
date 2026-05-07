@@ -1,0 +1,40 @@
+---
+import '../styles/global.css';
+import { ui, defaultLang, type Lang } from '../i18n/ui';
+
+export interface Props {
+  lang?: Lang;
+  title?: string;
+  description?: string;
+}
+
+const { lang = defaultLang, title, description } = Astro.props;
+const t = ui[lang];
+
+const fullTitle = title
+  ? `${title} | GD IC`
+  : (lang === 'it'
+      ? 'GD IC | Crescita Internazionale e Accelerazione Commerciale'
+      : 'GD IC | International Growth and Commercial Acceleration');
+
+const desc = description ?? (lang === 'it'
+  ? 'GD IC supporta aziende di lighting, HVAC, distribuzione elettrica e building tech nell\'espansione internazionale e nell\'accelerazione commerciale.'
+  : 'GD IC helps lighting, HVAC, electrical distribution and building tech companies expand internationally and accelerate commercial growth.');
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={desc} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={desc} />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

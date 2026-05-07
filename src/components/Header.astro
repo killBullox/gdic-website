@@ -1,0 +1,33 @@
+---
+import { ui, defaultLang, type Lang } from '../i18n/ui';
+export interface Props { lang?: Lang }
+const { lang = defaultLang } = Astro.props;
+const t = ui[lang];
+const home = lang === 'en' ? '/en/' : '/';
+const altLang = lang === 'en' ? '/' : '/en/';
+const altLabel = lang === 'en' ? 'IT' : 'EN';
+---
+<header class="sticky top-0 z-50 backdrop-blur-md bg-[rgba(14,28,56,0.85)] border-b border-white/10">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+    <a href={home} class="flex items-center gap-2 font-bold tracking-wide text-white">
+      <span class="w-9 h-9 rounded-xl flex items-center justify-center text-navy-900 font-black"
+        style="background: linear-gradient(135deg, var(--color-amber-soft), var(--color-amber-accent));">
+        GD
+      </span>
+      <span>GD IC</span>
+    </a>
+    <nav class="hidden md:flex items-center gap-1 text-sm text-white/80">
+      <a href={`${home}#services`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.services']}</a>
+      <a href={`${home}#approach`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.approach']}</a>
+      <a href={`${home}#cases`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.cases']}</a>
+      <a href={`${home}#news`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.news']}</a>
+      <a href={`${home}#contact`} class="px-3 py-2 rounded-full hover:bg-white/5 hover:text-white transition">{t['nav.contact']}</a>
+    </nav>
+    <div class="flex items-center gap-2">
+      <a href={altLang} class="text-xs text-white/70 hover:text-white px-2 py-1 rounded border border-white/15">{altLabel}</a>
+      <a href="https://calendly.com/gianluca-davino" target="_blank" rel="noreferrer" class="btn-primary text-sm">
+        {t['nav.cta']}
+      </a>
+    </div>
+  </div>
+</header>
